@@ -50,6 +50,7 @@ def item(path: Path, name: str, desc: str = "") -> dict:
         "desc": desc or description(path),
         "path": str(path.relative_to(HOME)),
         "changed": last_changed(path),
+        "text": path.read_text(errors="ignore")[:20000],
     }
 
 

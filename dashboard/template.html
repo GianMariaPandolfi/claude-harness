@@ -53,6 +53,10 @@ h2 { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 24px 16px 
 .dot.doing { background: var(--blue); } .dot.waiting { background: #d9902a; } .dot.todo { background: transparent; box-shadow: inset 0 0 0 2px var(--text-2); } .dot.done { background: #5fb57a; }
 details { position: relative; }
 summary { list-style: none; cursor: pointer; } summary::-webkit-details-marker { display: none; }
+details .full { padding: 0 16px 8px; color: var(--text-2); font-size: 15px; }
+details.src { margin: 0 16px 12px; border: 1px solid var(--line); border-radius: 10px; }
+details.src summary { padding: 8px 12px; font-size: 14px; color: var(--blue); cursor: pointer; }
+details.src pre { margin: 0; padding: 0 12px 12px; white-space: pre-wrap; word-break: break-word; font-size: 12px; max-height: 60vh; overflow: auto; }
 details .path { padding: 0 16px 12px; color: var(--text-2); font-size: 13px; word-break: break-all; }
 .chev { color: var(--text-2); transition: transform .2s; flex: none; } details[open] > summary .chev { transform: rotate(90deg); }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
@@ -191,11 +195,12 @@ function renderCycle() {
 }
 
 /* ---------- Harness ---------- */
+const detail = it => [it.desc && h("div", { class: "full" }, it.desc), h("div", { class: "path" }, `${it.path} · changed ${fmt(it.changed)}`), it.text && h("details", { class: "src" }, h("summary", {}, "Full text"), h("pre", {}, it.text))];
 const memScope = i => i.name.split(" / ")[0];
 function memoryBlock() {
   const items = DATA.harness.find(g => g.title === "Memory").items, sel = location.hash.startsWith("#harness-") ? location.hash.slice(9) : null;
   const rows = [["global", "Global"], ...DATA.map.projects.map(p => [slug(p.name), p.name])].map(([s, name]) => ({ s, name, notes: items.filter(i => memScope(i) === s) }));
-  const note = i => h("details", {}, h("summary", { class: "row" }, h("div", { class: "main" }, h("div", { class: "title" }, i.name.split(" / ")[1]), i.desc && h("div", { class: "meta clamp" }, i.desc)), h("span", { class: "chev", "aria-hidden": "true" }, "\u203a")), h("div", { class: "path" }, `${i.path} · changed ${fmt(i.changed)}`));
+  const note = i => h("details", {}, h("summary", { class: "row" }, h("div", { class: "main" }, h("div", { class: "title" }, i.name.split(" / ")[1]), i.desc && h("div", { class: "meta clamp" }, i.desc)), h("span", { class: "chev", "aria-hidden": "true" }, "\u203a")), ...detail(i));
   const one = rows.find(r => r.s === sel);
   if (one) return [h("a", { class: "back", href: "#harness" }, "\u2039 All memory"), h("h1", { style: "margin-top:8px" }, one.name), h("div", { class: "group" }, one.notes.length ? one.notes.map(note) : h("div", { class: "empty" }, "No notes"))];
   return [h("h2", {}, `Memory (${items.length}) · split by project, tap one`), h("div", { class: "group" }, rows.map(r => h("a", { class: "row proj", href: "#harness-" + r.s }, h("div", { class: "main" }, h("div", { class: "title" }, r.name),
@@ -213,7 +218,7 @@ function renderHarness() {
       const a = ago(it.changed);
       return h("details", {}, h("summary", { class: "row" }, h("div", { class: "main" }, h("div", { class: "title" }, it.name), it.desc && h("div", { class: "meta clamp" }, it.desc)),
         h("span", { class: "pill " + (stale(it.changed) ? "p-orange" : "p-gray") }, a || "new"), h("span", { class: "chev", "aria-hidden": "true" }, "›")),
-        h("div", { class: "path" }, `${it.path} · changed ${fmt(it.changed)}`));
+        ...detail(it));
     }) : h("div", { class: "empty" }, "Nothing here yet.")));
   });
   nodes.push(h("p", { class: "sub", style: "margin-top:16px" }, "Orange means unchanged for more than 14 days. If you worked on that part lately, ask Claude whether it needs an update."));
@@ -236,7 +241,8 @@ function renderTasks() {
   const body = h("div"); const seg = h("div", { class: "seg", role: "group", "aria-label": "View" });
   const mk = (id, text) => h("button", { "aria-pressed": String(view === id), onclick: () => { view = id; if (id === "work") history.replaceState(null, "", "#tasks"); draw(); } }, text);
   const tile = (n, l) => h("div", { class: "tile" }, h("b", {}, String(n)), h("span", {}, l));
-  const rowOf = t => h("div", { class: "row" }, h("span", { class: "dot " + t.status, role: "img", "aria-label": t.status }), h("div", { class: "main" }, h("div", { class: "title" }, t.title)));
+  const rowOf = t => { const top = [h("span", { class: "dot " + t.status, role: "img", "aria-label": t.status }), h("div", { class: "main" }, h("div", { class: "title" }, t.title))];
+    return t.details ? h("details", {}, h("summary", { class: "row" }, ...top, h("span", { class: "chev", "aria-hidden": "true" }, "\u203a")), h("div", { class: "full" }, t.details)) : h("div", { class: "row" }, ...top); };
 
   function rollUp() {
     const total = DATA.tasks.length, done = count("Done");
