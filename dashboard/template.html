@@ -192,7 +192,7 @@ function renderCycle() {
   const legend = h("div", { class: "legend" }, h("span", {}, h("i", { style: "background:var(--blue)" }), "You decide or check"), h("span", {}, h("i", { style: "box-shadow:inset 0 0 0 2px var(--text-2)" }), "Claude works"), h("span", {}, h("i", { style: "background:#5fb57a" }), "Automatic check"));
   const guards = h("div", { class: "group" }, DATA.guards.map(g => h("div", { class: "row" }, h("div", { class: "main" }, h("div", { class: "title" }, g.level), h("div", { class: "meta" }, g.text)))));
   root.replaceChildren(...header("cycle", "How we work", "The AI-SDLC: seven phases, repeated for every piece of work."), loop, legend, detail, h("h2", {}, "How Claude keeps itself up to date"), guards);
-  pick(1);
+  pick(0);
 }
 
 /* ---------- Harness ---------- */

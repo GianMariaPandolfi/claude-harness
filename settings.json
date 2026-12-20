@@ -89,6 +89,11 @@
             "type": "command",
             "command": "~/.claude/hooks/thread-check.sh",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/decisions-check.sh",
+            "timeout": 10
           }
         ]
       }

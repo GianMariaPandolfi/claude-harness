@@ -84,6 +84,7 @@ def collect() -> list:
         "project-memory.sh": "Adds the memory index of the project a prompt is about.",
         "list-refresh.sh": "After a Google Doc edit, reminds to refresh the dashboard copy of the list.",
         "thread-check.sh": "Blocks the end of a turn when committed work is not in the thread page.",
+        "decisions-check.sh": "Blocks the end of a turn when committed work is not in the dashboard state: decisions and tasks must be recorded, each with a project.",
     }
     hooks = [
         item(p, p.name, hook_desc.get(p.name, ""))
