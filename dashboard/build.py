@@ -125,6 +125,9 @@ def main() -> None:
     orphans = [x["title"] for x in state["tasks"] if x.get("project") not in known]
     if orphans:
         raise SystemExit("Tasks without a known project: " + "; ".join(orphans))
+    lost = [x["title"] for x in state["decisions"] if x.get("project") not in known]
+    if lost:
+        raise SystemExit("Decisions without a known project: " + "; ".join(lost))
     data = {
         "built": date.today().isoformat(),
         "harness": collect(),

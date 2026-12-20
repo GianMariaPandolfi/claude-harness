@@ -53,6 +53,7 @@ h2 { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 24px 16px 
 .dot.doing { background: var(--blue); } .dot.waiting { background: #d9902a; } .dot.todo { background: transparent; box-shadow: inset 0 0 0 2px var(--text-2); } .dot.done { background: #5fb57a; }
 details { position: relative; }
 summary { list-style: none; cursor: pointer; } summary::-webkit-details-marker { display: none; }
+details[open] > summary .clamp { display: none; }
 details .full { padding: 0 16px 8px; color: var(--text-2); font-size: 15px; }
 details.src { margin: 0 16px 12px; border: 1px solid var(--line); border-radius: 10px; }
 details.src summary { padding: 8px 12px; font-size: 14px; color: var(--blue); cursor: pointer; }
@@ -282,11 +283,16 @@ function renderTasks() {
 
 /* ---------- Decisions ---------- */
 function renderDecisions() {
-  const root = $("#decisions");
-  const list = [...DATA.decisions].sort((a, b) => (b.pending ? 1 : 0) - (a.pending ? 1 : 0) || b.date.localeCompare(a.date));
+  const root = $("#decisions"), sel = location.hash.startsWith("#decisions-") ? location.hash.slice(11) : null;
+  const rows = ["Global", ...DATA.map.projects.map(p => p.name)].map(name => ({ name, s: slug(name), list: DATA.decisions.filter(x => x.project === name).sort((a, b) => (b.pending ? 1 : 0) - (a.pending ? 1 : 0) || b.date.localeCompare(a.date)) }));
+  const pill = x => h("span", { class: "pill " + (x.pending ? "p-orange" : "p-blue") }, x.pending ? "Your call" : "You decided");
+  const one = rows.find(r => r.s === sel);
+  if (one) { root.replaceChildren(h("a", { class: "back", href: "#decisions" }, "\u2039 All decisions"), h("h1", { style: "margin-top:8px" }, one.name),
+    h("div", { class: "group" }, one.list.length ? one.list.map(x => h("details", {}, h("summary", { class: "row" }, h("div", { class: "main" }, h("div", { class: "title" }, x.title), h("div", { class: "meta" }, fmt(x.date))), pill(x)), h("div", { class: "full" }, x.why))) : h("div", { class: "empty" }, "No decisions"))); return; }
   root.replaceChildren(...header("decisions", "Decisions", "Direction is yours. Claude proposes and records. " + built + "."),
-    h("div", { class: "group" }, list.map(x => h("div", { class: "row", style: "align-items:flex-start" }, h("div", { class: "main" }, h("div", { class: "title" }, x.title), h("div", { class: "meta" }, x.why), h("div", { class: "meta", style: "margin-top:4px;font-size:13px" }, fmt(x.date))),
-      h("span", { class: "pill " + (x.pending ? "p-orange" : "p-blue") }, x.pending ? "Your call" : "You decided")))));
+    h("div", { class: "group" }, rows.map(r => { const w = r.list.filter(x => x.pending).length;
+      return h("a", { class: "row proj", href: "#decisions-" + r.s }, h("div", { class: "main" }, h("div", { class: "title" }, r.name), h("div", { class: "meta" }, r.list.length ? `${r.list.length} decisions · last ${fmt(r.list.map(x => x.date).sort().pop())}` : "No decisions")),
+        w ? h("span", { class: "pill p-orange" }, String(w)) : null, h("span", { class: "chev", "aria-hidden": "true" }, "\u203a")); })));
 }
 
 
@@ -389,6 +395,7 @@ function route() {
   tabs.forEach(n => { $("#" + n).hidden = n !== tab; const a = $(`nav [data-tab="${n}"]`); if (n === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (tab === "tasks") $("#tasks").redraw();
   if (tab === "harness") { renderHarness(); scrollTo(0, 0); }
+  if (tab === "decisions") { renderDecisions(); scrollTo(0, 0); }
   if (tab === "map") { renderMap(); scrollTo(0, 0); }
   document.title = "Assistant dashboard";
 }
