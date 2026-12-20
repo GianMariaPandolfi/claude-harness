@@ -17,6 +17,7 @@ Read the given folder, README, rules, memory and `git log`. Resume from there: d
 - Few, numbered questions, so he can answer "1. … 2. …".
 - With several routes: 2 or 3 alternatives with your recommendation, called A, B, C.
 - If he does not understand a question, rephrase it with a concrete example.
+- Every decision he makes is recorded at once in the dashboard state (`decisions`: date, project, title, why), under a map project or Global. Do not wait to be asked; the end-of-turn hook checks it.
 
 ## 3. Plan and trial
 Design and plan written in the project. Try the plan first, tests before code; git remote and publishing come later, with his ok. For commands or prompts that must behave in a certain way, add evals.
@@ -38,6 +39,7 @@ Once the tool runs, use it together **one case at a time**. Every correction of 
 ## 7. Closing
 "Done" only after running the check and reading the result; also say what you did not try.
 Version everything in git and commit each piece of work. Update `~/.claude/overview/index.html`.
+Check that the session's decisions and tasks are in the dashboard state, each with a project, then rebuild and update the dashboard.
 Before a `/compact` or at the end of a session: update files, criteria and memory (sent, to do, open), then commit, and push if authorised.
 
 ## Shape of answers
