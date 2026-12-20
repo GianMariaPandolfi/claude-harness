@@ -9,7 +9,7 @@ changed=""
 if [ ! -f "$dist" ]; then
   changed="dashboard never built"
 else
-  changed=$(find skills agents hooks \( -name 'SKILL.md' -o -name '*.md' -path 'agents/*' -o -name '*.sh' \) -newer "$dist" 2>/dev/null | head -5 | tr '\n' ' ')
+  changed=$(find skills agents hooks -not -path 'skills/synced/*' \( -name 'SKILL.md' -o -name '*.md' -path 'agents/*' -o -name '*.sh' \) -newer "$dist" 2>/dev/null | head -5 | tr '\n' ' ')
   [ settings.json -nt "$dist" ] && changed="$changed settings.json"
 fi
 
