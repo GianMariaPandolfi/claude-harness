@@ -143,19 +143,9 @@
     "skill-creator@synced": false
   },
   "language": "italian",
-  "autoUpdatesChannel": "stable",
-  "theme": "auto",
-  "preferredNotifChannel": "terminal_bell",
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": false,
-    "excludedCommands": ["git *", "gh *"],
-    "filesystem": {
-      "allowWrite": [
-        "~/.claude",
-        "~/git"
-      ]
-    },
     "network": {
       "allowedDomains": [
         "github.com",
@@ -164,6 +154,19 @@
         "api.anthropic.com",
         "claude.ai"
       ]
-    }
-  }
+    },
+    "filesystem": {
+      "allowWrite": [
+        "~/.claude",
+        "~/git"
+      ]
+    },
+    "excludedCommands": [
+      "git *",
+      "gh *"
+    ]
+  },
+  "autoUpdatesChannel": "stable",
+  "theme": "auto",
+  "preferredNotifChannel": "terminal_bell"
 }
