@@ -1,0 +1,6 @@
+#!/bin/sh
+# Blocks a push to any public GitHub repo except claude-workspace, the public harness.
+n=$(git remote get-url "$1"); n=${n##*/}; n=${n%.git}
+[ "$n" = claude-workspace ] && exit 0
+[ "$(gh repo view "$n" --json visibility -q .visibility 2>/dev/null)" = PUBLIC ] && { echo "Push blocked: $n is public." >&2; exit 1; }
+exit 0

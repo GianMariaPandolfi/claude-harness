@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Assistant dashboard</title>
+<meta name="claude:search" content="A read-only mobile dashboard for a personal AI assistant setup. It shows the AI-SDLC working cycle as a loop diagram, an inventory of skills, agents, hooks, rules and memory with last-changed dates, the tasks in progress with their status, and a log of decisions. Styled like an iOS app with a bottom tab bar. Also known as a harness status page.">
+<style>
+/* Plan: iOS grouped-list look, light only on purpose (easy on the eyes): soft warm-grey background, cream surfaces, one system blue for "you decide",
+   green for automatic checks, orange for waiting. Layout: large title, summary first, inset lists, bottom tab bar. */
+:root {
+  --bg: #e9e7e2;
+  --surface: #f6f4ef;
+  --surface-2: #ebe8e1;
+  --line: rgba(70, 60, 48, 0.16);
+  --text: #2b2926;
+  --text-2: #6a665e;
+  --blue: #2a68d4;
+  --green: #2d7a49;
+  --orange: #94560f;
+  --blue-soft: rgba(42, 104, 212, 0.12);
+  --green-soft: rgba(70, 160, 100, 0.18);
+  --orange-soft: rgba(200, 130, 20, 0.18);
+  --bar: rgba(233, 231, 226, 0.88);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font);
+  font-size: 17px; line-height: 1.35; -webkit-font-smoothing: antialiased;
+  padding: env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));
+}
+main { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+h1 { font-family: var(--display); font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; margin: 28px 0 4px; text-wrap: balance; }
+.sub { color: var(--text-2); font-size: 15px; margin: 0 0 20px; }
+h2 { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 24px 16px 7px; letter-spacing: 0.01em; }
+.group { background: var(--surface); border-radius: 12px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; min-height: 48px; position: relative; }
+.row + .row::before, details + details::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--line); }
+.row .main { flex: 1; min-width: 0; }
+.row .title { font-size: 17px; }
+.row .meta { color: var(--text-2); font-size: 15px; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pill { font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+.p-blue { background: var(--blue-soft); color: var(--blue); }
+.p-green { background: var(--green-soft); color: var(--green); }
+.p-orange { background: var(--orange-soft); color: var(--orange); }
+.p-gray { background: var(--surface-2); color: var(--text-2); }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.dot.doing { background: var(--blue); } .dot.waiting { background: #d9902a; } .dot.todo { background: transparent; box-shadow: inset 0 0 0 2px var(--text-2); } .dot.done { background: #5fb57a; }
+details { position: relative; }
+summary { list-style: none; cursor: pointer; } summary::-webkit-details-marker { display: none; }
+details .path { padding: 0 16px 12px; color: var(--text-2); font-size: 13px; word-break: break-all; }
+.chev { color: var(--text-2); transition: transform .2s; flex: none; } details[open] > summary .chev { transform: rotate(90deg); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+
+/* Summary tiles */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tile { background: var(--surface); border-radius: 12px; padding: 12px 14px; }
+.tile b { display: block; font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tile span { color: var(--text-2); font-size: 13px; }
+
+/* Cycle diagram: the one memorable element */
+.loop { position: relative; width: min(100%, 360px); aspect-ratio: 1; margin: 8px auto 4px; }
+.loop svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.node { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; border: 0; padding: 0;
+  font: 600 17px var(--font); display: grid; place-items: center; cursor: pointer; transition: transform .18s, box-shadow .18s; }
+.node[data-who="you"] { background: var(--blue); color: #fff; }
+.node[data-who="claude"] { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 2px var(--text-2); }
+.node[data-who="auto"] { background: #5fb57a; color: #0d2a18; }
+.node[aria-pressed="true"] { transform: scale(1.22); box-shadow: 0 0 0 5px var(--blue-soft); }
+.node[data-who="claude"][aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text-2), 0 0 0 5px var(--surface-2); }
+.nlabel { position: absolute; transform: translate(-50%, 0); font-size: 13px; font-weight: 600; text-align: center; pointer-events: none; width: 84px; }
+.center { position: absolute; inset: 27% 27%; display: grid; place-content: center; text-align: center; }
+.center b { font-family: var(--display); font-size: 22px; letter-spacing: -0.02em; } .center span { color: var(--text-2); font-size: 13px; }
+.legend { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: 13px; color: var(--text-2); margin: 6px 0 14px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.card { background: var(--surface); border-radius: 12px; padding: 14px 16px; }
+.card h3 { margin: 0 0 4px; font-size: 17px; } .card p { margin: 0; color: var(--text-2); font-size: 15px; max-width: 62ch; }
+
+/* Segmented control */
+.seg { display: flex; background: rgba(70,60,48,.1); border-radius: 9px; padding: 2px; margin: 0 0 8px; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--text); font: 600 14px var(--font); padding: 7px 4px; border-radius: 7px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(60,50,40,.18); }
+
+/* Tab bar */
+nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--bar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav div { max-width: 640px; margin: 0 auto; display: flex; }
+nav a { flex: 1; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-2); text-decoration: none; font-size: 11px; font-weight: 500; }
+nav a[aria-current="page"] { color: var(--blue); }
+nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+section[hidden] { display: none; }
+a.proj { color: inherit; text-decoration: none; }
+.bar { height: 4px; border-radius: 4px; background: var(--surface-2); margin-top: 8px; overflow: hidden; max-width: 220px; }
+.bar i { display: block; height: 100%; background: #5fb57a; border-radius: 4px; }
+.back { display: inline-block; margin-top: 18px; padding: 8px 0; color: var(--blue); text-decoration: none; font-size: 17px; }
+.empty { color: var(--text-2); padding: 14px 16px; font-size: 15px; }
+
+/* Map */
+.gmap { display: block; width: 100%; height: auto; }
+.gmap text { font-family: var(--font); fill: var(--text); }
+.gmap .sub { fill: var(--text-2); font-size: 11px; } .gmap .lab { font-size: 13px; font-weight: 600; }
+.gmap .gn { cursor: pointer; outline: none; }
+.gmap .gn rect.box { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.5; }
+.gmap .gn.k-you rect.box { fill: var(--blue); stroke: var(--blue); } .gmap .gn.k-you text { fill: #fff; } .gmap .gn.k-you .sub { fill: rgba(255,255,255,.82); }
+.gmap .gn.k-auto rect.box { fill: #5fb57a; stroke: #5fb57a; } .gmap .gn.k-auto text, .gmap .gn.k-auto .sub { fill: #0d2a18; }
+.gmap .gn.k-store rect.box { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; }
+.gmap .gn.k-ext rect.box { fill: transparent; stroke: var(--text-2); stroke-dasharray: 4 3; }
+.gmap .gn:focus-visible rect.box, .gmap .gn.sel rect.box { stroke: var(--blue); stroke-width: 3; }
+.gmap .edge path { fill: none; stroke: var(--text-2); stroke-width: 1.5; opacity: .7; } .gmap.plain .edge path { opacity: .3; stroke-width: 1.2; }
+.gmap .edge text { font-size: 11px; fill: var(--text-2); } .gmap .edge rect { fill: var(--bg); opacity: .94; }
+.gmap .edge.dim { opacity: .14; } .gmap .edge.hot path, .gmap.plain .edge.hot path { stroke: var(--blue); opacity: 1; stroke-width: 2.4; }
+.gmap .badge circle { fill: #d9902a; } .gmap .badge text { fill: #fff; font-size: 11px; font-weight: 700; }
+.mapcard { background: var(--bg); border-radius: 12px; padding: 4px 0; }
+.conn { margin: 0; padding: 0; list-style: none; } .conn li { padding: 5px 0; font-size: 15px; color: var(--text-2); } .conn b { color: var(--text); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="cycle" aria-labelledby="t-cycle" hidden></section>
+  <section id="map" aria-labelledby="t-map" hidden></section>
+  <section id="harness" aria-labelledby="t-harness" hidden></section>
+  <section id="tasks" aria-labelledby="t-tasks" hidden></section>
+  <section id="decisions" aria-labelledby="t-decisions" hidden></section>
+</main>
+<nav aria-label="Dashboard sections"><div>
+  <a href="#cycle" data-tab="cycle"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg>Cycle</a>
+  <a href="#map" data-tab="map"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5l-5.5 5.5M12 11.5l5.5 5.5"/></svg>Map</a>
+  <a href="#harness" data-tab="harness"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>Harness</a>
+  <a href="#tasks" data-tab="tasks"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/></svg>Tasks</a>
+  <a href="#decisions" data-tab="decisions"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>Decisions</a>
+</div></nav>
+
+<script>
+const DATA = /*DATA*/null;
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const fmt = d => d === "uncommitted" ? "Not committed" : new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const ago = d => { if (d === "uncommitted") return null; const n = Math.round((new Date(DATA.built) - new Date(d)) / 864e5); return n <= 0 ? "today" : n === 1 ? "1 day ago" : n + " days ago"; };
+const stale = d => d !== "uncommitted" && (new Date(DATA.built) - new Date(d)) / 864e5 > 14;
+const header = (id, title, sub) => [h("h1", { id: "t-" + id }, title), h("p", { class: "sub" }, sub)];
+const built = "Snapshot of " + fmt(DATA.built);
+
+/* ---------- Cycle ---------- */
+function renderCycle() {
+  const root = $("#cycle"); const steps = DATA.cycle; const who = { you: "You", claude: "Claude", auto: "Automatic" };
+  let sel = 0;
+  const loop = h("div", { class: "loop", role: "group", "aria-label": "AI-SDLC cycle, seven phases" });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 360 360"); svg.setAttribute("aria-hidden", "true");
+  const R = 128, C = 180, pos = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / steps.length; return [C + R * Math.cos(a), C + R * Math.sin(a), a]; };
+  let d = "";
+  steps.forEach((_, i) => { const [x1, y1, a1] = pos(i), [x2, y2, a2] = pos((i + 1) % steps.length);
+    const pad = 0.22, s = [C + R * Math.cos(a1 + pad), C + R * Math.sin(a1 + pad)]; let e2 = a2 < a1 ? a2 + 2 * Math.PI : a2; const e = [C + R * Math.cos(e2 - pad), C + R * Math.sin(e2 - pad)];
+    d += `M${s[0].toFixed(1)} ${s[1].toFixed(1)} A${R} ${R} 0 0 1 ${e[0].toFixed(1)} ${e[1].toFixed(1)} `; });
+  svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 9 5 1 9z" fill="var(--text-2)"/></marker></defs><path d="${d}" fill="none" stroke="var(--text-2)" stroke-width="2" marker-end="url(#ah)" opacity=".55"/>`;
+  loop.append(svg);
+  const center = h("div", { class: "center" }, h("b", {}, "AI-SDLC"), h("span", {}, "tap a phase"));
+  loop.append(center);
+  const detail = h("div", { class: "card", "aria-live": "polite" });
+  const btns = steps.map((s, i) => {
+    const [x, y] = pos(i);
+    const b = h("button", { class: "node", "data-who": s.who, "aria-pressed": "false", "aria-label": `${s.n}. ${s.name}, ${who[s.who]}`, style: `left:${x / 3.6}%;top:${y / 3.6}%`, onclick: () => pick(i) }, String(s.n));
+    loop.append(b);
+    const lx = x / 3.6, ly = (y + (y > C ? 34 : -50)) / 3.6;
+    loop.append(h("span", { class: "nlabel", style: `left:${lx}%;top:${ly}%` }, s.name));
+    return b;
+  });
+  function pick(i) {
+    sel = i; btns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
+    const s = steps[i]; detail.replaceChildren(h("div", { style: "display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px" }, h("h3", { style: "margin:0" }, `${s.n}. ${s.name}`),
+      h("span", { class: "pill " + (s.who === "you" ? "p-blue" : s.who === "auto" ? "p-green" : "p-gray") }, who[s.who])), h("p", {}, s.detail));
+    center.replaceChildren(h("b", {}, s.name), h("span", {}, s.short));
+  }
+  const legend = h("div", { class: "legend" }, h("span", {}, h("i", { style: "background:var(--blue)" }), "You decide or check"), h("span", {}, h("i", { style: "box-shadow:inset 0 0 0 2px var(--text-2)" }), "Claude works"), h("span", {}, h("i", { style: "background:#5fb57a" }), "Automatic check"));
+  const guards = h("div", { class: "group" }, DATA.guards.map(g => h("div", { class: "row" }, h("div", { class: "main" }, h("div", { class: "title" }, g.level), h("div", { class: "meta" }, g.text)))));
+  root.replaceChildren(...header("cycle", "How we work", "The AI-SDLC: seven phases, repeated for every piece of work."), loop, legend, detail, h("h2", {}, "How Claude keeps itself up to date"), guards);
+  pick(1);
+}
+
+/* ---------- Harness ---------- */
+const memScope = i => i.name.split(" / ")[0];
+function memoryBlock() {
+  const items = DATA.harness.find(g => g.title === "Memory").items, sel = location.hash.startsWith("#harness-") ? location.hash.slice(9) : null;
+  const rows = [["global", "Global"], ...DATA.map.projects.map(p => [slug(p.name), p.name])].map(([s, name]) => ({ s, name, notes: items.filter(i => memScope(i) === s) }));
+  const note = i => h("details", {}, h("summary", { class: "row" }, h("div", { class: "main" }, h("div", { class: "title" }, i.name.split(" / ")[1]), i.desc && h("div", { class: "meta clamp" }, i.desc)), h("span", { class: "chev", "aria-hidden": "true" }, "\u203a")), h("div", { class: "path" }, `${i.path} · changed ${fmt(i.changed)}`));
+  const one = rows.find(r => r.s === sel);
+  if (one) return [h("a", { class: "back", href: "#harness" }, "\u2039 All memory"), h("h1", { style: "margin-top:8px" }, one.name), h("div", { class: "group" }, one.notes.length ? one.notes.map(note) : h("div", { class: "empty" }, "No notes"))];
+  return [h("h2", {}, `Memory (${items.length}) · split by project, tap one`), h("div", { class: "group" }, rows.map(r => h("a", { class: "row proj", href: "#harness-" + r.s }, h("div", { class: "main" }, h("div", { class: "title" }, r.name),
+    h("div", { class: "meta" }, r.notes.length ? `${r.notes.length} notes · last ${fmt(r.notes.map(n => n.changed).sort().pop())}` : "No notes")), h("span", { class: "chev", "aria-hidden": "true" }, "\u203a"))))];
+}
+function renderHarness() {
+  const root = $("#harness"); if (location.hash.startsWith("#harness-")) { root.replaceChildren(...memoryBlock()); return; } const total = DATA.harness.reduce((n, g) => n + g.items.length, 0);
+  const nodes = [...header("harness", "Harness", `${total} parts, read from the files. ${built}.`)];
+  const hooks = DATA.harness.find(g => g.title === "Hooks").items.length;
+  nodes.push(h("div", { class: "tiles" }, ...[["Skills", "Skills"], ["Agents", "Agents"], ["Hooks", "Hooks"]].map(([t, k]) => h("div", { class: "tile" }, h("b", {}, String(DATA.harness.find(g => g.title === k).items.length)), h("span", {}, t)))));
+  DATA.harness.forEach(g => {
+    if (g.title === "Memory") { nodes.push(...memoryBlock()); return; }
+    nodes.push(h("h2", {}, `${g.title} (${g.items.length}) · ${g.hint}`));
+    nodes.push(h("div", { class: "group" }, g.items.length ? g.items.map(it => {
+      const a = ago(it.changed);
+      return h("details", {}, h("summary", { class: "row" }, h("div", { class: "main" }, h("div", { class: "title" }, it.name), it.desc && h("div", { class: "meta clamp" }, it.desc)),
+        h("span", { class: "pill " + (stale(it.changed) ? "p-orange" : "p-gray") }, a || "new"), h("span", { class: "chev", "aria-hidden": "true" }, "›")),
+        h("div", { class: "path" }, `${it.path} · changed ${fmt(it.changed)}`));
+    }) : h("div", { class: "empty" }, "Nothing here yet.")));
+  });
+  nodes.push(h("p", { class: "sub", style: "margin-top:16px" }, "Orange means unchanged for more than 14 days. If you worked on that part lately, ask Claude whether it needs an update."));
+  root.replaceChildren(...nodes);
+}
+
+/* ---------- Tasks: roll-up (projects) and drill-down (one project) ---------- */
+const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+function renderTasks() {
+  const root = $("#tasks"); let view = "work";
+  const rank = { "Now": 0, "Waiting for you": 1, "Next": 2, "Later": 3, "Done": 4 };
+  const label = { "Now": ["p-blue", "Doing now"], "Waiting for you": ["p-orange", "Waiting for you"], "Next": ["p-gray", "Next"], "Later": ["p-gray", "Later"], "Done": ["p-green", "Done"] };
+  const names = [...new Set(DATA.tasks.map(t => t.project))];
+  const projects = names.map(name => {
+    const all = DATA.tasks.filter(t => t.project === name).sort((x, y) => rank[x.group] - rank[y.group]);
+    const c = g => all.filter(t => t.group === g).length;
+    return { name, slug: slug(name), all, now: c("Now"), wait: c("Waiting for you"), next: c("Next") + c("Later"), done: c("Done"), open: all.length - c("Done") };
+  }).sort((x, y) => (y.now + y.wait > 0) - (x.now + x.wait > 0) || (y.now - x.now) || (y.wait - x.wait) || y.open - x.open);
+  const count = g => DATA.tasks.filter(t => t.group === g).length;
+  const body = h("div"); const seg = h("div", { class: "seg", role: "group", "aria-label": "View" });
+  const mk = (id, text) => h("button", { "aria-pressed": String(view === id), onclick: () => { view = id; if (id === "work") history.replaceState(null, "", "#tasks"); draw(); } }, text);
+  const tile = (n, l) => h("div", { class: "tile" }, h("b", {}, String(n)), h("span", {}, l));
+  const rowOf = t => h("div", { class: "row" }, h("span", { class: "dot " + t.status, role: "img", "aria-label": t.status }), h("div", { class: "main" }, h("div", { class: "title" }, t.title)));
+
+  function rollUp() {
+    const total = DATA.tasks.length, done = count("Done");
+    return [h("div", { class: "tiles" }, tile(count("Now"), "Doing now"), tile(count("Waiting for you"), "Waiting for you"), tile(count("Next") + count("Later"), "Next")),
+      h("h2", {}, `Projects (${projects.length}) · tap one to open it`),
+      h("div", { class: "group" }, projects.map(p => {
+        const bits = [p.now && `${p.now} doing`, p.wait && `${p.wait} waiting for you`, p.next && `${p.next} next`].filter(Boolean).join(" · ") || "Nothing open";
+        const pct = Math.round(100 * p.done / p.all.length);
+        return h("a", { class: "row proj", href: "#tasks-" + p.slug }, h("div", { class: "main" }, h("div", { class: "title" }, p.name), h("div", { class: "meta" }, bits),
+          h("div", { class: "bar", role: "img", "aria-label": `${p.done} of ${p.all.length} done` }, h("i", { style: `width:${pct}%` }))),
+          p.wait ? h("span", { class: "pill p-orange" }, String(p.wait)) : null, h("span", { class: "chev", "aria-hidden": "true" }, "›"));
+      })),
+      h("p", { class: "sub", style: "margin-top:12px" }, `${done} of ${total} tasks done across all projects. The orange number is what waits for you.`)];
+  }
+  function drillDown(p) {
+    const groups = Object.keys(rank).map(g => ({ g, items: p.all.filter(t => t.group === g) })).filter(x => x.items.length);
+    return [h("a", { class: "back", href: "#tasks" }, "‹ All projects"),
+      h("h1", { style: "margin-top:8px" }, p.name), h("p", { class: "sub" }, `${p.open} open, ${p.done} done.`),
+      ...groups.flatMap(x => [h("h2", {}, `${label[x.g][1]} (${x.items.length})`), h("div", { class: "group" }, x.items.map(rowOf))])];
+  }
+  function draw() {
+    const hash = location.hash.slice(1), sel = hash.startsWith("tasks-") ? projects.find(p => p.slug === hash.slice(6)) : null;
+    if (sel) { seg.hidden = true; body.replaceChildren(...drillDown(sel)); head.hidden = true; scrollTo(0, 0); return; }
+    seg.hidden = false; head.hidden = false;
+    seg.replaceChildren(mk("work", "Working on"), mk("list", "My list"));
+    if (view === "work") body.replaceChildren(...rollUp());
+    else {
+      const pl = DATA.personal_list;
+      body.replaceChildren(h("p", { class: "sub" }, "Il documento Google \"Lista personale\" è la fonte. Qui è solo una copia in lettura."),
+        ...pl.sections.flatMap(s => [h("h2", {}, s.title), h("div", { class: "group" }, s.items.length ? s.items.map(i => h("div", { class: "row" }, h("span", { class: "dot " + (i.done ? "done" : "todo") }), h("div", { class: "main" }, h("div", { class: "title" }, i.text), ...(i.details || []).map(d => h("div", { class: "meta" }, d))), i.project ? h("span", { class: "pill p-blue" }, "Project") : null)) : h("div", { class: "empty" }, "Nessuna voce"))]));
+    }
+  }
+  const head = h("div", {}, ...header("tasks", "Tasks", `What you are working on and where it stands. ${built}.`));
+  root.replaceChildren(head, seg, body); draw();
+  root.redraw = draw;
+}
+
+/* ---------- Decisions ---------- */
+function renderDecisions() {
+  const root = $("#decisions");
+  const list = [...DATA.decisions].sort((a, b) => (b.pending ? 1 : 0) - (a.pending ? 1 : 0) || b.date.localeCompare(a.date));
+  root.replaceChildren(...header("decisions", "Decisions", "Direction is yours. Claude proposes and records. " + built + "."),
+    h("div", { class: "group" }, list.map(x => h("div", { class: "row", style: "align-items:flex-start" }, h("div", { class: "main" }, h("div", { class: "title" }, x.title), h("div", { class: "meta" }, x.why), h("div", { class: "meta", style: "margin-top:4px;font-size:13px" }, fmt(x.date))),
+      h("span", { class: "pill " + (x.pending ? "p-orange" : "p-blue") }, x.pending ? "Your call" : "You decided")))));
+}
+
+
+/* ---------- Map: how the pieces connect (general, then per project) ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs = {}, ...kids) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) e.setAttribute(k, v);
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+function wrapText(s, max) {
+  const lines = []; let cur = "";
+  for (const w of String(s).split(" ")) { if (cur && (cur + " " + w).length > max) { lines.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }
+  if (cur) lines.push(cur); return lines;
+}
+function drawGraph(g, { W = 360, labels = true, badges = {}, onPick } = {}) {
+  const gap = labels ? 52 : 46, G = 8;
+  const layers = []; g.nodes.forEach(n => (layers[n.layer] = layers[n.layer] || []).push(n));
+  const pos = {}; let y = 10;
+  layers.forEach(L => {
+    if (!L) return;
+    const n = L.length, w = Math.min(150, (W - 16 - (n - 1) * G) / n);
+    const info = L.map(nd => { const a = wrapText(nd.label, Math.floor((w - 12) / 7)), b = nd.sub ? wrapText(nd.sub, Math.floor((w - 10) / 5.6)) : []; return { nd, a, b, h: b.length ? 18 + (a.length - 1) * 16 + 15 + (b.length - 1) * 13 + 10 : 18 + (a.length - 1) * 16 + 12 }; });
+    const lh = Math.max(...info.map(i => i.h)); let x = (W - (n * w + (n - 1) * G)) / 2;
+    info.forEach(i => { pos[i.nd.id] = { x, y, w, h: lh, a: i.a, b: i.b, nd: i.nd }; x += w + G; });
+    y += lh + gap;
+  });
+  const H = y - gap + 10;
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "gmap" + (labels ? "" : " plain"), role: "group", "aria-label": "Diagram of how the parts connect" });
+  svg.append(sv("defs", {}, sv("marker", { id: "ar" + (labels ? "l" : "g"), viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: "userSpaceOnUse", orient: "auto" }, sv("path", { d: "M1 1 9 5 1 9z", fill: "var(--text-2)" }))));
+  const cx = id => pos[id].x + pos[id].w / 2;
+  const ports = (key, other) => { const m = {}; g.edges.forEach((e, i) => (m[e[key]] = m[e[key]] || []).push(i)); const r = {};
+    Object.entries(m).forEach(([id, list]) => { list.sort((a, b) => cx(g.edges[a][other]) - cx(g.edges[b][other])); list.forEach((ei, k) => r[ei] = pos[id].x + pos[id].w * (k + 1) / (list.length + 1)); }); return r; };
+  const px1 = ports("from", "to"), px2 = ports("to", "from");
+  const eg = g.edges.map((e, i) => {
+    const a = pos[e.from], b = pos[e.to], x1 = px1[i], y1 = a.y + a.h, x2 = px2[i], y2 = b.y, dy = (y2 - y1) / 2;
+    const els = [sv("path", { d: `M${x1} ${y1} C${x1} ${y1 + dy} ${x2} ${y2 - dy} ${x2} ${y2 - 1}`, "marker-end": `url(#ar${labels ? "l" : "g"})` })];
+    if (labels && e.label) { const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, tw = e.label.length * 5.7 + 10;
+      els.push(sv("rect", { x: mx - tw / 2, y: my - 8, width: tw, height: 16, rx: 5 }), sv("text", { x: mx, y: my + 4, "text-anchor": "middle" }, e.label)); }
+    return sv("g", { class: "edge", "data-from": e.from, "data-to": e.to }, els);
+  });
+  svg.append(...eg);
+  const nodes = {};
+  g.nodes.forEach(nd => {
+    const p = pos[nd.id];
+    const el = sv("g", { class: "gn k-" + nd.kind, tabindex: onPick ? 0 : null, role: onPick ? "button" : null, "aria-label": nd.label + (nd.sub ? ", " + nd.sub : "") },
+      sv("rect", { class: "box", x: p.x, y: p.y, width: p.w, height: p.h, rx: 11 }),
+      sv("text", { "text-anchor": "middle" }, ...p.a.map((l, i) => sv("tspan", { class: "lab", x: p.x + p.w / 2, y: p.y + 18 + i * 16 }, l)),
+        ...p.b.map((l, i) => sv("tspan", { class: "sub", x: p.x + p.w / 2, y: p.y + 18 + (p.a.length - 1) * 16 + 15 + i * 13 }, l))));
+    const bn = nd.project && badges[nd.project];
+    if (bn) el.append(sv("g", { class: "badge" }, sv("circle", { cx: p.x + p.w - 2, cy: p.y + 2, r: 9 }), sv("text", { x: p.x + p.w - 2, y: p.y + 6, "text-anchor": "middle" }, String(bn))));
+    if (onPick) { el.addEventListener("click", () => onPick(nd)); el.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); onPick(nd); } }); }
+    svg.append(el); nodes[nd.id] = el;
+  });
+  const select = id => {
+    Object.entries(nodes).forEach(([k, el]) => el.classList.toggle("sel", k === id));
+    svg.querySelectorAll(".edge").forEach(e => { const on = id && (e.dataset.from === id || e.dataset.to === id); e.classList.toggle("hot", !!on); e.classList.toggle("dim", !!id && !on); });
+  };
+  return { svg, select };
+}
+const mapLegend = () => h("div", { class: "legend" },
+  ...[["var(--blue)", "You"], ["var(--orange-soft);box-shadow:inset 0 0 0 1px var(--orange)", "Orange number: waiting for you"], ["transparent;box-shadow:inset 0 0 0 2px var(--text-2)", "Claude or a tool"], ["#5fb57a", "Runs by itself"], ["var(--surface-2);box-shadow:inset 0 0 0 1px var(--line)", "Where it is kept"], ["transparent;border:2px dashed var(--text-2);box-sizing:border-box", "Outside world"]]
+    .map(([c, t]) => h("span", {}, h("i", { style: "background:" + c }), t)));
+function renderMap() {
+  const root = $("#map"), M = DATA.map, sub = location.hash.slice(5);
+  const open = n => DATA.tasks.filter(t => t.project === n && t.status !== "done");
+  const proj = M.projects.find(p => p.id === sub);
+  if (proj) {
+    const { svg } = drawGraph(proj.graph, { labels: true });
+    const tasks = open(proj.tasks);
+    root.replaceChildren(h("a", { class: "back", href: "#map" }, "‹ All maps"), ...header("map", proj.name, proj.purpose),
+      h("div", { class: "mapcard" }, svg), mapLegend(),
+      h("h2", {}, `Open tasks (${tasks.length})`),
+      h("div", { class: "group" }, tasks.length ? tasks.map(t => h("div", { class: "row" }, h("span", { class: "dot " + t.status }), h("div", { class: "main" }, h("div", { class: "title" }, t.title)),
+        h("span", { class: "pill " + (t.status === "waiting" ? "p-orange" : "p-gray") }, t.status === "waiting" ? "Waiting for you" : t.status === "doing" ? "Doing" : "To do"))) : h("div", { class: "empty" }, "Nothing open.")));
+    return;
+  }
+  const badges = {}; M.general.nodes.forEach(n => { if (n.project) { const w = DATA.tasks.filter(t => t.project === n.project && t.status === "waiting").length; if (w) badges[n.project] = w; } });
+  const card = h("div", { class: "card", "aria-live": "polite" }, h("h3", {}, "Tap a block"), h("p", {}, "Lines light up and this card says what each one carries."));
+  const g = drawGraph(M.general, { W: 420, labels: false, badges, onPick: nd => {
+    g.select(nd.id);
+    const rel = M.general.edges.filter(e => e.from === nd.id || e.to === nd.id), name = id => M.general.nodes.find(n => n.id === id).label;
+    const target = M.projects.find(p => p.tasks === nd.project);
+    card.replaceChildren(h("h3", {}, nd.label), nd.sub && h("p", {}, nd.sub),
+      h("ul", { class: "conn" }, rel.map(e => h("li", {}, h("b", {}, e.from === nd.id ? "→ " + name(e.to) : "← " + name(e.from)), e.label ? " · " + e.label : ""))),
+      target && h("a", { class: "back", href: "#map-" + target.id, style: "margin-top:4px;display:inline-block" }, "Open the " + target.name + " map ›"));
+  } });
+  root.replaceChildren(...header("map", "Map", "How the pieces connect. Tap a block to see what it carries."),
+    h("div", { class: "mapcard" }, g.svg), mapLegend(), h("div", { style: "margin-top:6px" }, card),
+    h("h2", {}, "Project maps"),
+    h("div", { class: "group" }, M.projects.map(p => h("a", { class: "row proj", href: "#map-" + p.id }, h("div", { class: "main" }, h("div", { class: "title" }, p.name), h("div", { class: "meta clamp" }, p.purpose)), h("span", { class: "chev", "aria-hidden": "true" }, "›")))));
+}
+
+/* ---------- Router ---------- */
+const tabs = ["cycle", "map", "harness", "tasks", "decisions"];
+function route() {
+  const t = location.hash.slice(1).split("-")[0];
+  const tab = tabs.includes(t) ? t : "cycle";
+  tabs.forEach(n => { $("#" + n).hidden = n !== tab; const a = $(`nav [data-tab="${n}"]`); if (n === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  if (tab === "tasks") $("#tasks").redraw();
+  if (tab === "harness") { renderHarness(); scrollTo(0, 0); }
+  if (tab === "map") { renderMap(); scrollTo(0, 0); }
+  document.title = "Assistant dashboard";
+}
+renderCycle(); renderHarness(); renderTasks(); renderDecisions();
+addEventListener("hashchange", route); route();
+</script>
+</body>
+</html>

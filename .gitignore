@@ -1,0 +1,23 @@
+# Allowlist: only generic tooling. Anything personal lives on Google Drive and is linked in locally; never commit it.
+/*
+!/.gitignore
+!/README.md
+!/settings.json
+!/agents/
+!/hooks/
+!/skills/
+/skills/synced/
+!/dashboard/
+/dashboard/private
+/dashboard/dist/
+# personal files linked in from Drive
+/skills/reply-as-me/profile.md
+/skills/reply-as-me/style.md
+/skills/reply-as-me/contacts.md
+/skills/reply-as-me/TODO.md
+/skills/reply-as-me/evals/evals.json
+/skills/study/progress.md
+.DS_Store
+__pycache__/
+.Rhistory
+/skills/study/path.md
