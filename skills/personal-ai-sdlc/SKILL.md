@@ -1,10 +1,10 @@
 ---
-name: project-method
-description: Use when the user explicitly invokes /project-method to start or resume a project with their working method.
+name: personal-ai-sdlc
+description: Use when the user explicitly invokes /personal-ai-sdlc to start or resume a project with their working method.
 disable-model-invocation: true
 ---
 
-# Project method
+# Personal AI-SDLC
 
 Start from what exists, decide together, build in verified steps, leave everything written down.
 Applies from invocation to the end of the session. The text after the command is the project or request.

@@ -119,8 +119,8 @@ def collect() -> list:
 
 def main() -> None:
     state = json.loads((PRIVATE / "state.json").read_text())
-    # Every task belongs to a project of the map.
-    known = {p["tasks"] for p in state["map"]["projects"]}
+    # Every task belongs to a project of the map, or to Global when no project fits.
+    known = {p["tasks"] for p in state["map"]["projects"]} | {"Global"}
     orphans = [x["title"] for x in state["tasks"] if x.get("project") not in known]
     if orphans:
         raise SystemExit("Tasks without a known project: " + "; ".join(orphans))
