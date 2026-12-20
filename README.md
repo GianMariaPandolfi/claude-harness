@@ -11,3 +11,5 @@ It is generic. Anything personal lives outside git and is linked in by symlink.
 - `dashboard/`: builds a one-page dashboard of the setup from the files on disk.
 
 Use it as a starting point: read each hook before you enable it, and adapt the paths and names to your setup.
+
+License: MIT.
