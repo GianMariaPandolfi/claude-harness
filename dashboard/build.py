@@ -126,6 +126,9 @@ def main() -> None:
     orphans = [x["title"] for x in state["tasks"] if x.get("project") not in known]
     if orphans:
         raise SystemExit("Tasks without a known project: " + "; ".join(orphans))
+    bad = [m["name"] for m in state["map"]["projects"] if m.get("phase") not in range(1, 8) or not m.get("where")]
+    if bad:
+        raise SystemExit("Projects without a phase (1-7) and a 'where we are' line: " + "; ".join(bad))
     lost = [x["title"] for x in state["decisions"] if x.get("project") not in known]
     if lost:
         raise SystemExit("Decisions without a known project: " + "; ".join(lost))

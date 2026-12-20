@@ -236,7 +236,8 @@ function renderTasks() {
   const projects = names.map(name => {
     const all = DATA.tasks.filter(t => t.project === name).sort((x, y) => rank[x.group] - rank[y.group]);
     const c = g => all.filter(t => t.group === g).length;
-    return { name, slug: slug(name), all, now: c("Now"), wait: c("Waiting for you"), next: c("Next") + c("Later"), done: c("Done"), open: all.length - c("Done") };
+    const info = DATA.map.projects.find(m => m.tasks === name), ph = info && DATA.cycle.find(c => c.n === info.phase);
+    return { name, slug: slug(name), all, phase: ph, where: info && info.where, now: c("Now"), wait: c("Waiting for you"), next: c("Next") + c("Later"), done: c("Done"), open: all.length - c("Done") };
   }).sort((x, y) => (y.now + y.wait > 0) - (x.now + x.wait > 0) || (y.now - x.now) || (y.wait - x.wait) || y.open - x.open);
   const count = g => DATA.tasks.filter(t => t.group === g).length;
   const body = h("div"); const seg = h("div", { class: "seg", role: "group", "aria-label": "View" });
@@ -252,16 +253,19 @@ function renderTasks() {
       h("div", { class: "group" }, projects.map(p => {
         const bits = [p.now && `${p.now} doing`, p.wait && `${p.wait} waiting for you`, p.next && `${p.next} next`].filter(Boolean).join(" · ") || "Nothing open";
         const pct = Math.round(100 * p.done / p.all.length);
-        return h("a", { class: "row proj", href: "#tasks-" + p.slug }, h("div", { class: "main" }, h("div", { class: "title" }, p.name), h("div", { class: "meta" }, bits),
+        return h("a", { class: "row proj", href: "#tasks-" + p.slug }, h("div", { class: "main" }, h("div", { class: "title" }, p.name), p.phase && h("div", { class: "meta" }, h("b", {}, `Phase ${p.phase.n} · ${p.phase.name}`), ` · ${p.where}`), h("div", { class: "meta" }, bits),
           h("div", { class: "bar", role: "img", "aria-label": `${p.done} of ${p.all.length} done` }, h("i", { style: `width:${pct}%` }))),
           p.wait ? h("span", { class: "pill p-orange" }, String(p.wait)) : null, h("span", { class: "chev", "aria-hidden": "true" }, "›"));
       })),
       h("p", { class: "sub", style: "margin-top:12px" }, `${done} of ${total} tasks done across all projects. The orange number is what waits for you.`)];
   }
   function drillDown(p) {
+    const next = p.all.filter(t => ["Now", "Waiting for you", "Next"].includes(t.group)).slice(0, 3);
     const groups = Object.keys(rank).map(g => ({ g, items: p.all.filter(t => t.group === g) })).filter(x => x.items.length);
     return [h("a", { class: "back", href: "#tasks" }, "‹ All projects"),
       h("h1", { style: "margin-top:8px" }, p.name), h("p", { class: "sub" }, `${p.open} open, ${p.done} done.`),
+      p.phase && h("div", { class: "card" }, h("div", { style: "display:flex;justify-content:space-between;gap:8px;align-items:center" }, h("h3", { style: "margin:0" }, "Where we are"), h("span", { class: "pill p-blue" }, `${p.phase.n}. ${p.phase.name}`)), h("p", {}, p.where),
+        ...(next.length ? [h("h3", {}, "Restart here"), h("ol", { style: "margin:4px 0 0;padding-left:20px" }, next.map(t => h("li", {}, t.title)))] : [h("p", { class: "sub" }, "No open steps.")])),
       ...groups.flatMap(x => [h("h2", {}, `${label[x.g][1]} (${x.items.length})`), h("div", { class: "group" }, x.items.map(rowOf))])];
   }
   function draw() {

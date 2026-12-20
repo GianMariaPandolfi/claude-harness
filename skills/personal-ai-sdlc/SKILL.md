@@ -39,7 +39,7 @@ Once the tool runs, use it together **one case at a time**. Every correction of 
 ## 7. Closing
 "Done" only after running the check and reading the result; also say what you did not try.
 Version everything in git and commit each piece of work. Update `~/.claude/overview/index.html`.
-Check that the session's decisions and tasks are in the dashboard state, each with a project, then rebuild and update the dashboard.
+Check that the session's decisions and tasks are in the dashboard state, each with a project. Update the project's `phase` (1 to 7) and its one-line `where` in the map, and keep its open tasks in the order he would restart them: the first three are shown as "Restart here". Then rebuild and update the dashboard.
 Before a `/compact` or at the end of a session: update files, criteria and memory (sent, to do, open), then commit, and push if authorised.
 
 ## Shape of answers
