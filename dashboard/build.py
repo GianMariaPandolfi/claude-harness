@@ -92,7 +92,8 @@ def collect() -> list:
     ]
     groups.append({"title": "Hooks", "hint": "Checks that run by themselves", "items": hooks})
 
-    rules = [item(CLAUDE / "CLAUDE.md", "CLAUDE.md", "Your global rules: language, git, thread page.")]
+    # CLAUDE.md is personal (Drive, not in git): absent in the cloud checkout, so skip it there.
+    rules = [item(CLAUDE / "CLAUDE.md", "CLAUDE.md", "Your global rules: language, git, thread page.")] if (CLAUDE / "CLAUDE.md").exists() else []
     groups.append({"title": "Rules", "hint": "What Claude must follow", "items": rules})
 
     memdir = CLAUDE / "projects" / str(HOME).replace("/", "-") / "memory"
